@@ -1,5 +1,5 @@
 name: HA iCal Feed
-version: "0.1.0"
+version: "0.2.0"
 slug: ha_ical
 description: Serve an iCal/ICS feed of Home Assistant timestamp entities (trash pickup, deliveries, cheap-power hour, etc.)
 url: https://github.com/joelhaasnoot/ha-ical
@@ -26,9 +26,9 @@ options:
   entities:
     - entity_id: sensor.trash_pickup_next
       summary: Trash pickup
-    - entity_id: sensor.groceries_delivery_next
+    - entity_id: sensor.groceries_delivery_window_start
+      end_entity_id: sensor.groceries_delivery_window_end
       summary: Groceries delivery
-      duration_minutes: 120
     - entity_id: sensor.cheapest_electricity_hour
       summary: Cheap power hour
       duration_minutes: 60
@@ -39,6 +39,7 @@ schema:
   default_duration_minutes: int(5,1440)
   entities:
     - entity_id: str
+      end_entity_id: str?
       summary: str
       description: str?
       duration_minutes: int(5,1440)?

@@ -61,15 +61,19 @@ def parse_state_to_datetime(state: str) -> datetime | date | None:
     return parsed
 
 
-def build_event(cfg: dict, state_obj: dict) -> Event | None:
-    when = parse_state_to_datetime(state_obj.get("state", ""))
-    if when is None:
+def build_event(cfg: dict, start_state: dict, end_state: dict | None) -> Event | None:
+    start = parse_state_to_datetime(start_state.get("state", ""))
+    if start is None:
         return None
 
-    attrs = state_obj.get("attributes", {}) or {}
+    end = parse_state_to_datetime(end_state.get("state", "")) if end_state else None
+
+    attrs = start_state.get("attributes", {}) or {}
     summary = cfg.get("summary") or attrs.get("friendly_name") or cfg["entity_id"]
     description = cfg.get("description", "")
-    all_day = cfg.get("all_day", False) or isinstance(when, date) and not isinstance(when, datetime)
+    all_day = cfg.get("all_day", False) or (
+        isinstance(start, date) and not isinstance(start, datetime)
+    )
     duration = int(cfg.get("duration_minutes") or DEFAULT_DURATION)
 
     ev = Event()
@@ -78,14 +82,27 @@ def build_event(cfg: dict, state_obj: dict) -> Event | None:
         ev.add("description", description)
 
     if all_day:
-        start_date = when if isinstance(when, date) and not isinstance(when, datetime) else when.date()
+        start_date = start if isinstance(start, date) and not isinstance(start, datetime) else start.date()
+        if end is not None:
+            end_date = end if isinstance(end, date) and not isinstance(end, datetime) else end.date()
+            if end_date < start_date:
+                end_date = start_date
+            dtend_date = end_date + timedelta(days=1)
+        else:
+            dtend_date = start_date + timedelta(days=1)
         ev.add("dtstart", start_date)
-        ev.add("dtend", start_date + timedelta(days=1))
+        ev.add("dtend", dtend_date)
         uid_seed = f"{cfg['entity_id']}|{start_date.isoformat()}"
     else:
-        ev.add("dtstart", when)
-        ev.add("dtend", when + timedelta(minutes=duration))
-        uid_seed = f"{cfg['entity_id']}|{when.isoformat()}"
+        if isinstance(start, date) and not isinstance(start, datetime):
+            start = datetime.combine(start, datetime.min.time(), tzinfo=timezone.utc)
+        if end is not None and isinstance(end, datetime) and end > start:
+            dtend = end
+        else:
+            dtend = start + timedelta(minutes=duration)
+        ev.add("dtstart", start)
+        ev.add("dtend", dtend)
+        uid_seed = f"{cfg['entity_id']}|{start.isoformat()}"
 
     uid_hash = hashlib.sha1(uid_seed.encode()).hexdigest()
     ev.add("uid", f"{uid_hash}@ha-ical")
@@ -103,10 +120,16 @@ def build_calendar() -> bytes:
         entity_id = cfg.get("entity_id")
         if not entity_id:
             continue
-        state_obj = fetch_state(entity_id)
-        if state_obj is None:
+        start_state = fetch_state(entity_id)
+        if start_state is None:
             continue
-        event = build_event(cfg, state_obj)
+        end_state = None
+        end_id = cfg.get("end_entity_id")
+        if end_id:
+            end_state = fetch_state(end_id)
+            if end_state is None:
+                log.info("End entity %s unreachable; falling back to duration for %s", end_id, entity_id)
+        event = build_event(cfg, start_state, end_state)
         if event is None:
             log.info("Skipping %s — state not a usable timestamp", entity_id)
             continue
