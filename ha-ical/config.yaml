@@ -1,5 +1,5 @@
 name: HA iCal Feed
-version: "0.2.0"
+version: "0.2.1"
 slug: ha_ical
 description: Serve an iCal/ICS feed of Home Assistant timestamp entities (trash pickup, deliveries, cheap-power hour, etc.)
 url: https://github.com/joelhaasnoot/ha-ical

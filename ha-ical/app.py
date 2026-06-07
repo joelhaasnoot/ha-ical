@@ -14,15 +14,23 @@ from icalendar import Calendar, Event
 SUPERVISOR_URL = "http://supervisor/core/api"
 SUPERVISOR_TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
 PORT = 8099
+OPTIONS_PATH = "/data/options.json"
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("ha-ical")
 
-CALENDAR_NAME = os.environ.get("CALENDAR_NAME", "Home Assistant")
-REFRESH_SECONDS = int(os.environ.get("REFRESH_SECONDS", "300"))
-ACCESS_TOKEN = os.environ.get("ACCESS_TOKEN", "").strip()
-DEFAULT_DURATION = int(os.environ.get("DEFAULT_DURATION_MINUTES", "60"))
-ENTITIES = json.loads(os.environ.get("ENTITIES_JSON", "[]"))
+try:
+    with open(OPTIONS_PATH) as f:
+        _options = json.load(f)
+except FileNotFoundError:
+    log.warning("%s not found — falling back to env vars / defaults", OPTIONS_PATH)
+    _options = {}
+
+CALENDAR_NAME = _options.get("calendar_name", "Home Assistant")
+REFRESH_SECONDS = int(_options.get("refresh_seconds", 300))
+ACCESS_TOKEN = str(_options.get("access_token", "")).strip()
+DEFAULT_DURATION = int(_options.get("default_duration_minutes", 60))
+ENTITIES = _options.get("entities", []) or []
 
 UNAVAILABLE_STATES = {"unknown", "unavailable", "none", "", None}
 
