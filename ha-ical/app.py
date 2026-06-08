@@ -104,8 +104,9 @@ def build_event(cfg: dict, start_state: dict, end_state: dict | None) -> Event |
     else:
         if isinstance(start, date) and not isinstance(start, datetime):
             start = datetime.combine(start, datetime.min.time(), tzinfo=timezone.utc)
+        start = start.astimezone(timezone.utc)
         if end is not None and isinstance(end, datetime) and end > start:
-            dtend = end
+            dtend = end.astimezone(timezone.utc)
         else:
             dtend = start + timedelta(minutes=duration)
         ev.add("dtstart", start)
